@@ -2,7 +2,7 @@
 
 Model Context Protocol (MCP) server for interacting with LinkedIn through a local authenticated browser session (Patchright / Chromium + FastMCP).
 
-> Fork of [stickerdaniel/linkedin-mcp-server](https://github.com/stickerdaniel/linkedin-mcp-server), including an additional `create_post` tool. Not affiliated with LinkedIn or Microsoft.
+> Fork of [stickerdaniel/linkedin-mcp-server](https://github.com/stickerdaniel/linkedin-mcp-server), including additional `create_post` and `comment_on_post` tools. Not affiliated with LinkedIn or Microsoft.
 
 ## Available Tools
 
@@ -51,6 +51,7 @@ Model Context Protocol (MCP) server for interacting with LinkedIn through a loca
 | `get_feed` | Read recent posts from your home feed. |
 | `search_posts` | Search posts globally by keyword, recency, or content type. |
 | `create_post` | Compose and optionally publish a text post via `/sharing/compose` (requires `confirm_post=True`). |
+| `comment_on_post` | Add a comment to a LinkedIn post by URL or URN (requires `confirm_comment=True`). |
 
 ### Session
 | Tool | Description |

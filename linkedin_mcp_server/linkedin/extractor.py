@@ -277,6 +277,18 @@ class LinkedInExtractor:
             text, confirm_post=confirm_post
         )
 
+    async def comment_on_post(
+        self,
+        post_url: str,
+        text: str,
+        *,
+        confirm_comment: bool = False,
+    ) -> dict[str, Any]:
+        """Comment on a LinkedIn post, optionally submitting when confirmed."""
+        return await self._post_composer.comment_on_post(
+            post_url, text, confirm_comment=confirm_comment
+        )
+
     async def get_inbox(self, limit: int = 20) -> dict[str, Any]:
         """List recent conversations from the messaging inbox."""
         return await self._conversations.get_inbox(limit)

@@ -60,6 +60,52 @@
     }
   },
   {
+    "name": "comment_on_post",
+    "title": "Comment on Post",
+    "description": "Add a comment to a LinkedIn post.\n\nValidates the post URL/URN and comment body before opening the browser\n(refuses empty strings, control characters other than line breaks, and\ntexts longer than 1250 characters). When ``confirm_comment`` is False\n(the default), verifies the comment editor is ready without submitting.\nSet ``confirm_comment=True`` only after the user explicitly approves\nthe comment text.",
+    "inputSchema": {
+      "properties": {
+        "post_url": {
+          "type": "string",
+          "description": "LinkedIn post URL (/feed/update/... or /posts/...) or post URN (urn:li:activity:...)."
+        },
+        "text": {
+          "type": "string",
+          "description": "Comment text (up to 1250 characters). Line breaks are preserved."
+        },
+        "confirm_comment": {
+          "default": false,
+          "type": "boolean",
+          "description": "Must be True to submit the comment (default False)."
+        }
+      },
+      "required": [
+        "post_url",
+        "text"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "_meta": {
+      "fastmcp": {
+        "tags": [
+          "actions",
+          "post"
+        ]
+      }
+    }
+  },
+  {
     "name": "connect_with_person",
     "title": "Connect With Person",
     "description": "Send a LinkedIn connection request or accept an incoming one.",
