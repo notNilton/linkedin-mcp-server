@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 import re
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
@@ -56,6 +57,16 @@ _COMMENT_SUBMIT_SELECTOR = (
     'button:text-is("Comment"), '
     'button:text-is("Comentar"), '
     "button.comments-comment-box__submit-button"
+)
+_MEDIA_BUTTON_SELECTOR = (
+    'dialog[open] button[aria-label="Media"], '
+    'dialog[open] button[aria-label="Mídia"]'
+)
+_MEDIA_NEXT_SELECTOR = (
+    'dialog[open] button:text-is("Next"), '
+    'dialog[open] button:text-is("Done"), '
+    'dialog[open] button:text-is("Avançar"), '
+    'dialog[open] button:text-is("Concluir")'
 )
 
 
@@ -219,11 +230,16 @@ class PostComposer:
         self._navigator = navigator
 
     async def create_post(
-        self, text: str, *, confirm_post: bool = False
+        self,
+        text: str,
+        *,
+        confirm_post: bool = False,
+        image_path: str | None = None,
     ) -> dict[str, Any]:
-        """Navigate to the post composer, type *text*, and publish if confirmed."""
+        """Navigate to the post composer, optionally attach *image_path*, type *text*, and publish if confirmed."""
         normalized = normalize_message_text(text)
         char_count = len(normalized)
+        has_image = image_path is not None
 
         await self._navigator._navigate_to_page(POST_COMPOSE_URL)
         page = self._session.page
@@ -239,6 +255,7 @@ class PostComposer:
                 posted=False,
                 retry_safe=True,
                 character_count=char_count,
+                has_image=has_image,
             )
 
         post_btn = page.locator(_POST_BUTTON_SELECTOR).last
@@ -250,6 +267,19 @@ class PostComposer:
                 posted=False,
                 retry_safe=True,
                 character_count=char_count,
+                has_image=has_image,
+            )
+
+        media_btn = page.locator(_MEDIA_BUTTON_SELECTOR).first
+        if has_image and await media_btn.count() == 0:
+            return post_action_result(
+                page.url,
+                "composer_unavailable",
+                "LinkedIn Media upload button was not found in the composer.",
+                posted=False,
+                retry_safe=True,
+                character_count=char_count,
+                has_image=has_image,
             )
 
         if not confirm_post:
@@ -260,7 +290,29 @@ class PostComposer:
                 posted=False,
                 retry_safe=True,
                 character_count=char_count,
+                has_image=has_image,
             )
+
+        if image_path is not None:
+            resolved_path = str(Path(image_path.strip()).expanduser().resolve())
+            initial_imgs = await page.locator("dialog[open] img").count()
+            async with page.expect_file_chooser(timeout=10000) as fc_info:
+                await media_btn.click()
+            file_chooser = await fc_info.value
+            await file_chooser.set_files(resolved_path)
+
+            # Some LinkedIn variants show a Next/Done confirmation step after upload;
+            # others attach the preview directly inside the same dialog.
+            for _ in range(16):
+                await page.wait_for_timeout(500)
+                next_btn = page.locator(_MEDIA_NEXT_SELECTOR).first
+                if await next_btn.count() > 0 and await next_btn.is_visible():
+                    if not await next_btn.is_disabled():
+                        await next_btn.click()
+                        await page.wait_for_timeout(500)
+                        break
+                if await page.locator("dialog[open] img").count() > initial_imgs:
+                    break
 
         await editor.click()
         lines = normalized.split("\n")
@@ -279,6 +331,7 @@ class PostComposer:
                 posted=False,
                 retry_safe=True,
                 character_count=char_count,
+                has_image=has_image,
             )
 
         await post_btn.click()
@@ -295,6 +348,7 @@ class PostComposer:
                 posted=True,
                 retry_safe=False,
                 character_count=char_count,
+                has_image=has_image,
             )
         except PlaywrightTimeoutError:
             if "/sharing/compose" not in page.url:
@@ -305,6 +359,7 @@ class PostComposer:
                     posted=True,
                     retry_safe=False,
                     character_count=char_count,
+                    has_image=has_image,
                 )
             return post_action_result(
                 page.url,
@@ -316,6 +371,7 @@ class PostComposer:
                 posted=False,
                 retry_safe=False,
                 character_count=char_count,
+                has_image=has_image,
             )
 
     async def comment_on_post(

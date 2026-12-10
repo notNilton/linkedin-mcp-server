@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import Any, Callable, Coroutine, cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -11,6 +12,7 @@ from linkedin_mcp_server.linkedin.contracts import (
     MAX_POST_LENGTH,
     comment_action_result,
     invalid_comment_reason,
+    invalid_image_path_reason,
     invalid_post_reason,
     post_action_result,
 )
@@ -192,3 +194,45 @@ async def test_comment_on_post_validation_and_flow() -> None:
     assert res_preview["status"] == "preview"
     assert res_done["status"] == "commented"
     assert res_done["commented"] is True
+
+
+def test_invalid_image_path_reason(tmp_path: Path) -> None:
+    assert invalid_image_path_reason("   ") is not None
+    assert invalid_image_path_reason(str(tmp_path / "missing.png")) is not None
+
+    bad_ext = tmp_path / "doc.pdf"
+    bad_ext.write_bytes(b"pdf")
+    assert invalid_image_path_reason(str(bad_ext)) is not None
+
+    empty_img = tmp_path / "empty.png"
+    empty_img.write_bytes(b"")
+    assert invalid_image_path_reason(str(empty_img)) is not None
+
+    valid_img = tmp_path / "cover.jpg"
+    valid_img.write_bytes(b"\xff\xd8\xff\xe0")
+    assert invalid_image_path_reason(str(valid_img)) is None
+
+
+async def test_create_post_rejects_invalid_image_without_browser(
+    tmp_path: Path,
+) -> None:
+    mcp = FastMCP("test")
+    register_post_tools(mcp)
+    fn = await _get_tool_fn(mcp, "create_post")
+    ctx = _make_ctx()
+
+    with patch(
+        "linkedin_mcp_server.tools.post.get_ready_extractor",
+        new_callable=AsyncMock,
+    ) as mock_get:
+        res = await fn(
+            text="Hello!",
+            ctx=ctx,
+            confirm_post=True,
+            image_path=str(tmp_path / "missing.png"),
+        )
+
+    mock_get.assert_not_awaited()
+    assert res["status"] == "invalid_post"
+    assert res["posted"] is False
+    assert res["has_image"] is True
